@@ -1,0 +1,35 @@
+{
+  "id": "engineer-code-review",
+  "name": "AI Code Reviewer",
+  "steps": [
+    {
+      "id": "reviewer-agent",
+      "name": "Code Review Agent",
+      "type": "agent",
+      "config": {
+        "model": "claude-sonnet-4-6",
+        "prompt": "Review the code from this webhook payload: {{ trigger.body }}\n\nSteps:\n1. Clone the repository (use git clone with the repo URL from the payload)\n2. List all files: find /workspace -type f -name \"*.js\" -o -name \"*.ts\" -o -name \"*.py\" | head -50\n3. Read key files (main entry points, config, package.json)\n4. Run existing tests if any: npm test or pytest\n5. Check for security issues: look for hardcoded secrets, SQL injection, XSS vectors\n6. Check code quality: complexity, duplication, naming\n7. Generate a structured review report with:\n   - Overall score (1-10)\n   - Security issues (Critical/High/Medium/Low)\n   - Code quality observations\n   - Test coverage estimate\n   - Top 3 recommended improvements\n\nBe specific with file names and line numbers.",
+        "system": "You are a senior code reviewer. Be thorough, specific, and constructive.",
+        "api_key": "{{ secret.ANTHROPIC_KEY }}",
+        "provider": "anthropic",
+        "max_turns": 25,
+        "builtin_tools": "[\"terminal\",\"read_file\",\"list_files\",\"git\",\"search\"]"
+      },
+      "depends_on": []
+    },
+    {
+      "id": "format-report",
+      "name": "Format Report",
+      "type": "transform",
+      "config": {
+        "mapping": "{\"review_text\":\"{{ steps.reviewer-agent.text }}\",\"turns_used\":\"{{ steps.reviewer-agent.turns }}\",\"model\":\"{{ steps.reviewer-agent.model }}\",\"timestamp\":\"{{ trigger.headers.x-github-delivery }}\"}"
+      },
+      "depends_on": [
+        "reviewer-agent"
+      ]
+    }
+  ],
+  "trigger": {
+    "type": "webhook"
+  }
+}
