@@ -1,0 +1,69 @@
+{
+  "id": "telegram-voice-note-bot",
+  "name": "Telegram Voice Note Bot",
+  "steps": [
+    {
+      "id": "transcribe",
+      "name": "Transcribe Voice Note",
+      "type": "stt",
+      "config": {
+        "api_key": "{{ secret.GROQ_API_KEY }}",
+        "language": "en",
+        "provider": "groq",
+        "audio_url": "{{ trigger.body.message.audio_url }}"
+      },
+      "depends_on": []
+    },
+    {
+      "id": "generate_reply",
+      "name": "Generate Reply",
+      "type": "llm",
+      "config": {
+        "model": "gpt-4o-mini",
+        "prompt": "You are a helpful voice assistant. The user said:\n\n{{ steps.transcribe.text }}\n\nReply concisely and conversationally in 1-3 sentences.",
+        "api_key": "{{ secret.OPENAI_API_KEY }}",
+        "provider": "openai"
+      },
+      "depends_on": [
+        "transcribe"
+      ]
+    },
+    {
+      "id": "speak_reply",
+      "name": "Convert Reply to Speech",
+      "type": "tts",
+      "config": {
+        "text": "{{ steps.generate_reply.text }}",
+        "format": "opus",
+        "api_key": "{{ secret.ELEVENLABS_API_KEY }}",
+        "provider": "elevenlabs",
+        "voice_id": "21m00Tcm4TlvDq8ikWAM"
+      },
+      "depends_on": [
+        "generate_reply"
+      ]
+    },
+    {
+      "id": "send_voice",
+      "name": "Send Voice Back via Telegram",
+      "type": "telegram-send",
+      "config": {
+        "text": "",
+        "chat_id": "{{ trigger.body.message.chat_id }}",
+        "bot_token": "{{ secret.TELEGRAM_BOT_TOKEN }}",
+        "audio_base64": "{{ steps.speak_reply.audio_base64 }}",
+        "send_as_voice": "true"
+      },
+      "depends_on": [
+        "speak_reply"
+      ]
+    }
+  ],
+  "trigger": {
+    "type": "telegram",
+    "config": {
+      "bot_token": "{{ secret.TELEGRAM_BOT_TOKEN }}",
+      "event_type": "message"
+    }
+  }
+}
